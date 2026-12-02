@@ -4,9 +4,10 @@ from __future__ import annotations
 import gzip
 import json
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zoneinfo import ZoneInfo
 
 import nbformat
 from cryptography.fernet import Fernet
@@ -33,8 +34,6 @@ def validate(report, mode):
     if any(row["day"] != n or not 0 < row["close"] < 10_000_000 for n, row in enumerate(path, 1)):
         raise ValueError("Invalid forecast predictions.")
     if mode == "next-week":
-        from datetime import datetime
-        from zoneinfo import ZoneInfo
         today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
         saturday = today - timedelta(days=(today.weekday() - 5) % 7)
         monday = saturday + timedelta(days=2)
@@ -71,14 +70,24 @@ def main():
     validate(report, mode)
     directory = DOCS / "reports"
     directory.mkdir(exist_ok=True)
-    issue = f"{report['as_of']}-{mode}"
+    zone = ZoneInfo("Asia/Kolkata")
+    created = datetime.now(zone)
+    first_day = date.fromisoformat(report["forecast"][0]["date"])
+    replay = mode == "next-week" and created >= datetime.combine(first_day, time(9, 15), zone)
+    label = "replay" if replay else mode
+    issue = f"{report['as_of']}-{label}"
     filename = directory / f"{issue}.json"
-    content = json.dumps(report, indent=2, allow_nan=False) + "\n"
-    # A retry cannot silently replace a public forecast with revised predictions.
-    if filename.exists() and json.loads(filename.read_text())["forecast"] != report["forecast"]:
-        raise ValueError(f"Forecast {issue} already exists and differs. Review the revision.")
-    filename.write_text(content)
-    issues = sorted((p.stem for p in directory.glob("*.json")), reverse=True)
+    if filename.exists():
+        stored = json.loads(filename.read_text())
+        if stored["forecast"] != report["forecast"]:
+            raise ValueError(f"Forecast {issue} already exists and differs. Review the revision.")
+        report = stored
+    if "generated_at" not in report:
+        report.update(generated_at=created.isoformat(timespec="seconds"), retrospective=replay)
+        filename.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    def issue_order(key):
+        return key[:10], key.endswith("-next-week"), key.endswith("-rolling")
+    issues = sorted((p.stem for p in directory.glob("*.json")), key=issue_order, reverse=True)
     (DOCS / "issues.json").write_text(json.dumps(issues, indent=2) + "\n")
     updated = pack()
     if previous is None or gzip.decompress(previous) != gzip.decompress(updated):

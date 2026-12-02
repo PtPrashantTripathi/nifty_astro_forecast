@@ -116,7 +116,7 @@ async function loadIssue(issue) {
   try{
     const next=await getJSON("reports/"+encodeURIComponent(issue)+".json");
     if(request!==requestNumber)return;
-    report=next;showSessions();evidence();benchmarks();$("#forecastArea").hidden=false;$("#status").textContent="";
+    report=next;showSessions();evidence();benchmarks();$("#forecastArea").hidden=false;$("#status").textContent=report.retrospective ? "Retrospective replay · generated "+dateText(report.generated_at.slice(0,10))+" after the target week began." : "";
     $("#training").textContent=report.training.map(r=>`Day ${r.Day} uses ${format(r.Examples,0)} completed training examples`).join(". ")+".";
   }catch(err){if(request===requestNumber){$("#forecastArea").hidden=true;$("#status").textContent="This forecast could not be loaded. Refresh to retry.";}}
 }
@@ -130,7 +130,7 @@ window.matchMedia("(max-width:550px)").addEventListener("change",()=>{if(report)
   try{
     const issues=await getJSON("issues.json");
     if(!issues.length)throw Error("No issues");
-    for(const key of issues){const option=el("option",dateText(key.slice(0,10))+" · "+(key.endsWith("-next-week")?"Next week":"Rolling"));option.value=key;$("#issue").append(option);}
+    for(const key of issues){const option=el("option",dateText(key.slice(0,10))+" · "+(key.endsWith("-replay")?"Retrospective replay":key.endsWith("-next-week")?"Next week":"Rolling"));option.value=key;$("#issue").append(option);}
     await loadIssue(issues[0]);
   }catch(err){$("#status").textContent="Forecasts are temporarily unavailable. Refresh to retry.";}
 })();
