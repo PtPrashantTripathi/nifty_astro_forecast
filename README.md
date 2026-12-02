@@ -37,7 +37,7 @@ python -m ipykernel install --user --name nifty-astro --display-name "Python (NI
 
 Open the notebook, select the kernel, set **FORECAST_DAYS** to an integer from 1 to 5, and choose **Run All**. The first research run downloads the pinned early source and writes the resampled file locally. The installed Skyfield data package supplies the DE421 ephemeris when a local copy is absent. The plain input history on the maintainer's machine is ready to use.
 
-For a fresh independent clone, supply your own appropriately licensed `data/nifty_closes.csv`. Use the columns `date,close`, one regular NSE session per row, ISO dates and the final candle definition above. Preserve known missing regular sessions as blank closes. Reproducing the published estimates requires the same observations. The public dashboard and dated JSON reports can be read without any private inputs or credentials.
+The repository includes the maintainer’s published historical CSV snapshot. To use your own licensed prices, supply `data/nifty_closes.csv` with the columns `date,close`, one regular NSE session per row, ISO dates and the final candle definition above. Preserve known missing regular sessions as blank closes. Reproducing the published estimates requires the same observations. The public dashboard and dated JSON reports can be read without any private inputs or credentials.
 
 ## Model and evaluation
 
@@ -55,7 +55,7 @@ The dashboard overlays the **published forecast** (green) and the **settled Upst
 
 [Explore public NIFTY 50 price history](https://ptprashanttripathi.github.io/nifty_astro_forecast/#history). Select a preset or two dates and use the chart to inspect individual sessions. History begins on 1 January 2009. The early segment through 8 January 2015 is a daily-close adaptation of the credited CC BY-NC-SA minute dataset. The maintainer supplied the original historical candles from 9 January 2015 through 20 March 2026. Subsequent candles are from Upstox. Each observation uses the final 15-minute spot-index candle, which can differ from the official daily settlement.
 
-The maintainer confirms explicit Upstox permission to display its quotes on this website. At deployment the site receives the completed session closes as `history.json` and the settled forecast targets as `actuals.json`. Anyone who visits the site can read the displayed prices. Git stores the market data and frozen baseline paths in encrypted form. Independent deployments need their own applicable data permissions. [Upstox API usage policy](https://upstox.com/developer/api-documentation/api-usage-policy/)
+The maintainer confirms explicit Upstox permission to display its quotes on this website. At deployment the site receives the completed session closes as `history.json` and the settled forecast targets as `actuals.json`. Anyone who visits the site can read the displayed prices. The weekly Action stores refreshed market data and frozen benchmark paths in an encrypted state file. The historical CSV snapshot checked in separately by the maintainer is public. Independent deployments need their own applicable data permissions. [Upstox API usage policy](https://upstox.com/developer/api-documentation/api-usage-policy/)
 
 ## Saturday publication
 
@@ -65,7 +65,7 @@ The GitHub Action runs **Saturdays at 03:47 UTC / 09:17 IST** on the default bra
 2. It executes the same notebook as a local run and validates the output. A missing feed or unavailable calendar stops the job before any commit.
 3. It commits new model outputs in `docs/reports/`, the issue index, live scorecard and refreshed encrypted input and benchmark state. Rerunning the same issue checks for a conflicting prediction. A successful run deploys the static dashboard to GitHub Pages using the workflow deployment API.
 
-For an independent installation, first complete a licensed local run. Generate a Fernet key under `data/.history.key` with restricted permissions, set the same value as the repository Actions secret, and run `python scripts/publish.py` in the configured environment to initialize `state/history.fernet`. In repository settings enable Pages with **GitHub Actions** as its source. Git tracks the authenticated ciphertext. Local source candles, source archives and the encryption key are ignored. Keep the secret available when transferring ownership.
+For an independent installation, first complete a licensed local run. Generate a Fernet key under `data/.history.key` with restricted permissions, set the same value as the repository Actions secret, and run `python scripts/publish.py` in the configured environment to initialize `state/history.fernet`. In repository settings enable Pages with **GitHub Actions** as its source. Git tracks the authenticated ciphertext and the separately published data snapshot. Keep the encryption key outside version control. When transferring ownership, transfer the Actions secret securely.
 
 ## Credits and licenses
 
