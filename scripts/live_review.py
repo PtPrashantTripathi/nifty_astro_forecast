@@ -40,9 +40,14 @@ def freeze_baselines(snapshots, issue, report, baseline, timestamp):
             value = Decimal(str(row[name]))
             if not value.is_finite() or value <= 0:
                 raise ValueError(f"Invalid {name} benchmark.")
-    # Never reconstruct missing legacy benchmarks after the first session opens.
-    if issue not in snapshots and before_open(timestamp, path[0][1]) and not report.get("retrospective", True):
-        snapshots[issue] = {"captured_at": timestamp, "as_of": baseline["as_of"], "rows": baseline["rows"]}
+    if issue in snapshots:
+        return
+    entry = {"captured_at": timestamp, "as_of": baseline["as_of"], "rows": baseline["rows"]}
+    if report.get("retrospective") is True and issue.endswith("-replay"):
+        # Reproduced from the notebook's historical origin, for replay charts only.
+        snapshots[issue] = {**entry, "kind": "replay"}
+    elif report.get("retrospective") is False and before_open(timestamp, path[0][1]):
+        snapshots[issue] = entry
 
 
 def judgment(a, b):
@@ -61,29 +66,40 @@ def reconcile(reports, snapshots, closes):
         live = (r.get("retrospective") is False and not key.endswith("-replay")
                 and before_open(r.get("generated_at"), first))
         snap = snapshots.get(key, {})
-        frozen = (live and snap.get("as_of") == r["as_of"] and before_open(snap.get("captured_at"), first))
-        by_target = {(s["day"], s["date"]): s for s in snap.get("rows", [])} if frozen else {}
+        same_origin = snap.get("as_of") == r["as_of"]
+        frozen = (same_origin and live and snap.get("kind") != "replay" and
+                  before_open(snap.get("captured_at"), first))
+        replay = (same_origin and r.get("retrospective") is True and key.endswith("-replay") and
+                  snap.get("kind") == "replay")
+        by_target = {(s["day"], s["date"]): s for s in snap.get("rows", [])} if frozen or replay else {}
         dates = []
         astro_errors = []
         for row in r["forecast"]:
             day, target = row["day"], row["date"]
             baseline = by_target.get((day, target))
             result = {"day": day, "date": target, "settled": target in closes}
+            estimates = {"astro": row["close"]}
+            if baseline:
+                for method in METHODS[1:]:
+                    result[method] = estimates[method] = baseline[method]
             if target in closes:
-                actual = closes[target]
-                astro_errors.append(abs(Decimal(str(row["close"])) - actual))
+                errors = {name: abs(Decimal(str(value)) - closes[target]) for name, value in estimates.items()}
+                result["absolute_errors"] = {name: float(value) for name, value in errors.items()}
+                astro_errors.append(errors["astro"])
                 if baseline:
-                    errors = {name: abs(Decimal(str(price)) - actual) for name, price in
-                              (("astro", row["close"]), ("last_close", baseline["last_close"]), ("drift", baseline["drift"]))}
-                    result["vs_last_close"] = judgment(errors["astro"], errors["last_close"])
-                    result["vs_drift"] = judgment(errors["astro"], errors["drift"])
-                    identity = (r["as_of"], day, target)
-                    if day in paired and identity not in seen:
-                        paired[day].append(errors)
-                        seen.add(identity)
+                    best = min(errors.values())
+                    result["closest"] = [method for method in METHODS if errors[method] == best]
+                    if frozen:
+                        result["vs_last_close"] = judgment(errors["astro"], errors["last_close"])
+                        result["vs_drift"] = judgment(errors["astro"], errors["drift"])
+                        identity = (r["as_of"], day, target)
+                        if day in paired and identity not in seen:
+                            paired[day].append(errors)
+                            seen.add(identity)
             dates.append(result)
         review["issues"][key] = {
-            "live": live, "baselines_frozen": bool(by_target), "sessions": dates,
+            "live": live, "baselines_frozen": bool(frozen and by_target), "replay_baselines": bool(replay and by_target),
+            "sessions": dates,
             "settled_count": len(astro_errors),
             "astro_mae": float(round(sum(astro_errors) / len(astro_errors), 4)) if astro_errors else None,
         }

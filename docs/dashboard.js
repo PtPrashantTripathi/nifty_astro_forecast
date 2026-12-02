@@ -28,6 +28,52 @@ function hasClosed(day) {
 function actualFor(row) {
   return hasClosed(row.date) ? publicCloses.get(row.date) : undefined;
 }
+const forecastSeries = [
+  {key:"astro", label:"Astro forecast", color:"#c5f18e", marker:"M-3.5,0a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0"},
+  {key:"last_close", label:"Last close", color:"#86d2ff", dash:"2 5", marker:"M0,-4.5 L4.5,0 L0,4.5 L-4.5,0 Z"},
+  {key:"drift", label:"Price-only drift", color:"#e0b5ff", dash:"10 4 2 4", marker:"M0,-5 L4.5,3.5 L-4.5,3.5 Z"},
+  {key:"actual", label:"Actual close", color:"#ffc585", dash:"7 4", marker:"M-4,-4 H4 V4 H-4 Z"}
+];
+const models = forecastSeries.filter(series=>series.key!=="actual");
+document.querySelectorAll(".forecast-legend").forEach(legend=>{
+  for (const series of forecastSeries) {
+    const item=el("span",undefined,"legend"), sample=svg("svg",{viewBox:"0 0 30 12",width:30,height:12,"aria-hidden":"true"});
+    sample.append(svg("line",{x1:0,x2:30,y1:6,y2:6,stroke:series.color,"stroke-width":2,"stroke-dasharray":series.dash||"none"}),
+      svg("path",{d:series.marker,transform:"translate(15 6)",fill:series.color}));
+    item.append(sample,document.createTextNode(series.label));legend.append(item);
+  }
+});
+function closestLabel(row) {
+  if (!Number.isFinite(row.actual)) return "Awaiting actual close";
+  if (!row.closest?.length) return "Benchmarks unavailable";
+  const names = models.filter(m=>row.closest.includes(m.key)).map(m=>m.label);
+  return (names.length>1 ? "Tie · " : "") + names.join(" + ");
+}
+function priceText(value) {
+  return Number.isFinite(value) ? format(value) : "—";
+}
+function focusCards(path) {
+  return [1,5].map(day=>{
+    const card=el("article", undefined, "focus-card");
+    const row=path.find(r=>r.day===day);
+    const heading=el("div",undefined,"focus-heading");
+    heading.append(el("h3","Day "+day),el("span",row?dateText(row.date):"","sample"));
+    card.append(heading);
+    if (!row) {card.append(el("p","No Day "+day+" target in this issue.","note"));return card;}
+    card.append(el("p","Actual close · "+priceText(row.actual),"focus-actual"));
+    const table=el("table"),head=table.createTHead().insertRow(),body=table.createTBody();
+    for (const label of ["Estimate","Level","Abs. error (pts)"]) head.append(el("th",label));
+    for (const model of models) {
+      const tr=body.insertRow(), label=el("th",model.label);label.scope="row";
+      tr.append(label,el("td",priceText(row[model.key])),el("td",priceText(row.absolute_errors?.[model.key])));
+      if (Number.isFinite(row.actual) && row.closest?.includes(model.key)) tr.className="closest-row";
+    }
+    const verdict=el("div",undefined,"closest-verdict");
+    verdict.append(el("span","Closest"),el("strong",closestLabel(row)));
+    card.append(table,verdict);
+    return card;
+  });
+}
 function liveResults() {
   $("#liveAsOf").textContent = (review.through ? "Completed candles through " + dateText(review.through) : "Awaiting completed candles") +
     ". Results update on the Saturday run.";
@@ -51,8 +97,8 @@ function priorButton() {
 function drawPath(data, container, active = -1, choose) {
   const narrow = window.matchMedia("(max-width: 550px)").matches;
   const w = narrow ? 430 : 690, h = narrow ? 245 : 205;
-  const left = narrow ? 63 : 66, right = w - 32, top = 20, bottom = h - 34;
-  const values = data.map(p => p.close).concat(data.map(actualFor).filter(Number.isFinite));
+  const left = narrow ? 63 : 66, right = w - 32, top = 20, bottom = h - 47;
+  const values = data.flatMap(row => forecastSeries.map(series => row[series.key])).filter(Number.isFinite);
   const min = Math.min(...values), max = Math.max(...values), range = Math.max(max - min, max * .0004, 1);
   const step = Math.max(1, Math.ceil(range / 3 / 5) * 5);
   let low = Math.floor((min - .08 * range) / step) * step;
@@ -60,7 +106,7 @@ function drawPath(data, container, active = -1, choose) {
   if (high <= low) high = low + step;
   const x = i => data.length === 1 ? (left + right) / 2 : left + i * (right-left)/(data.length-1);
   const y = price => bottom - (price-low)/(high-low) * (bottom-top);
-  const chart = svg("svg", {viewBox: `0 0 ${w} ${h}`, role:"img", "aria-label":"Published forecasts in green and settled NIFTY closes in amber. Missing closes have no markers."});
+  const chart = svg("svg", {viewBox: `0 0 ${w} ${h}`, role:"img", "aria-label":"Astro forecasts, last close, price-only drift and observed closes in NIFTY points. Missing observations appear as gaps."});
   const fillId = container.id + "-area";
   const defs = svg("defs", {}), gradient = svg("linearGradient", {id:fillId, x1:"0", x2:"0", y1:"0", y2:"1"});
   gradient.append(svg("stop",{offset:"0%","stop-color":"#b6ed83","stop-opacity":".22"}),svg("stop",{offset:"100%","stop-color":"#b6ed83","stop-opacity":".01"}));
@@ -69,30 +115,37 @@ function drawPath(data, container, active = -1, choose) {
     chart.append(svg("line",{x1:left,x2:right,y1:y(v),y2:y(v),stroke:"#5b7e70","stroke-opacity":".5","stroke-dasharray":"3 5"}));
     linkText(chart,left-9,y(v)+4,format(v,0),"end");
   }
-  const points = data.map((p,i) => [x(i), y(p.close)]);
-  const line = points.map(([a,b],i) => (i ? "L" : "M") + a + "," + b).join(" ");
-  chart.append(svg("path",{d:line + ` L${x(data.length-1)},${bottom} L${x(0)},${bottom} Z`,fill:"url(#"+fillId+")"}));
-  chart.append(svg("path",{d:line, fill:"none",stroke:"#c5f18e","stroke-width":3,"stroke-linejoin":"round"}));
-  let actualPath = "", connected = false;
-  data.forEach((p,i) => {
-    const actual = actualFor(p);
-    if (!Number.isFinite(actual)) {connected = false; return;}
-    actualPath += (connected ? " L" : " M") + x(i) + "," + y(actual);
-    connected = true;
-  });
-  if (actualPath) chart.append(svg("path",{d:actualPath.trim(),fill:"none",stroke:"#ffc585","stroke-width":3,"stroke-dasharray":"7 4","data-series":"actual"}));
-  data.forEach((p,i) => {
-    const actual = actualFor(p);
-    if (Number.isFinite(actual)) {
-      const point = svg("rect",{x:x(i)-4,y:y(actual)-4,width:8,height:8,fill:"#ffc585","data-actual-point":p.date});
-      point.append(svg("title",{},dateText(p.date)+" · actual "+format(actual)));chart.append(point);
+  for (const series of forecastSeries) {
+    let connected=false;
+    const segments=[];
+    const markers=svg("g",{fill:series.color});
+    data.forEach((row,i)=>{
+      const value=row[series.key];
+      if (!Number.isFinite(value)) {connected=false;return;}
+      segments.push((connected?"L":"M")+x(i)+","+y(value));
+      connected=true;
+      const point=svg("path",{d:series.marker,transform:`translate(${x(i)} ${y(value)})`});
+      if (series.key==="actual") point.setAttribute("data-actual-point",row.date);
+      point.append(svg("title",{},dateText(row.date)+" · "+series.label+" "+format(value)));
+      markers.append(point);
+    });
+    if (!segments.length) continue;
+    const path=segments.join(" ");
+    if (series.key==="astro") chart.append(svg("path",{d:path+` L${x(data.length-1)},${bottom} L${x(0)},${bottom} Z`,fill:"url(#"+fillId+")"}));
+    const line=svg("path",{d:path,fill:"none",stroke:series.color,"stroke-width":series.key==="astro"?3:2.25,
+      "stroke-linejoin":"round","stroke-linecap":"round","data-series":series.key});
+    if (series.dash) line.setAttribute("stroke-dasharray",series.dash);
+    chart.append(line,markers);
+  }
+  data.forEach((row,i)=>{
+    if (i===active) chart.append(svg("circle",{cx:x(i),cy:y(row.astro),r:7,fill:"none",stroke:"#c5f18e","stroke-width":1.5}));
+    linkText(chart,x(i),h-22,dateText(row.date,{day:"numeric",month:"short"}));
+    if (row.day===1 || row.day===5) linkText(chart,x(i),h-6,"Day "+row.day,"middle","#e5f1e5",12);
+    if (choose) {
+      const hit=svg("circle",{cx:x(i),cy:y(row.astro),r:14,fill:"transparent",cursor:"pointer"});
+      hit.append(svg("title",{},dateText(row.date)+" · Astro forecast "+format(row.astro)));
+      hit.addEventListener("click",()=>choose(i));chart.append(hit);
     }
-    if (i===active) chart.append(svg("circle",{cx:x(i),cy:y(p.close),r:10,fill:"#c5f18e","fill-opacity":".22"}));
-    const dot = svg("circle",{cx:x(i),cy:y(p.close),r:i===active?5:3.8,fill:"#c5f18e",stroke:"#254b3b","stroke-width":1});
-    dot.append(svg("title",{},dateText(p.date) + " · " + format(p.close)));chart.append(dot);
-    linkText(chart,x(i),h-8,dateText(p.date,{day:"numeric",month:"short"}));
-    const hit = svg("circle",{cx:x(i),cy:y(p.close),r:16,fill:"transparent",cursor:"pointer"});
-    if (choose) {hit.addEventListener("click",()=>choose(i));chart.append(hit);}
   });
   container.replaceChildren(chart);
 }
@@ -101,8 +154,8 @@ function selectDay(i) {
   const p = report.forecast[i];
   $("#selectedPrice").textContent = format(p.close);
   $("#selectedDate").textContent = dateText(p.date, {weekday:"long",day:"numeric",month:"long"}) + " · Day " + p.day;
-  const actual = actualFor(p);
-  $("#pointActual").textContent = Number.isFinite(actual) ? "Actual " + format(actual) + " · Absolute error " + format(Math.abs(p.close-actual)) : "";
+  const actual = p.actual;
+  $("#pointActual").textContent = Number.isFinite(actual) ? "Actual " + format(actual) + " · Astro error " + priceText(p.absolute_errors?.astro) : "";
   [...$("#sessions").children].forEach((r,n)=>r.setAttribute("aria-pressed",String(n===i)));
   drawPath(report.forecast, $("#pathChart"), selected, selectDay);
 }
@@ -112,7 +165,7 @@ function showSessions() {
     const label=el("span",undefined,"daylabel");
     label.append(el("b",dateText(p.date,{weekday:"long"})),el("small",dateText(p.date,{day:"numeric",month:"short"})));
     const quote = el("span",format(p.close),"quote");
-    const actual = actualFor(p);
+    const actual = p.actual;
     const marker = review.issues[currentIssue]?.sessions.find(r=>r.date===p.date);
     let detail = "Awaiting close";
     if (Number.isFinite(actual)) detail = "Actual " + format(actual);
@@ -122,6 +175,7 @@ function showSessions() {
     row.append(el("span","D"+p.day,"lead"),label,quote);
     row.addEventListener("click",()=>selectDay(i));return row;
   });
+  $("#focusCards").replaceChildren(...focusCards(report.forecast));
   $("#sessions").replaceChildren(...rows);selectDay(Math.min(selected, rows.length-1));
   const issued=review.issues[currentIssue];
   const settled=issued?.settled_count || 0;
@@ -144,12 +198,20 @@ function renderWeek() {
   $("#weekTitle").textContent = title + " · " + dateText(reviewReport.as_of);
   $("#weekNote").textContent = r.settled_count + " of " + data.length + " settled · " +
     "Upstox · final 15-minute candle" +
-    (r.live ? "." : ". This replay is excluded from live scores.");
+    (r.live ? "." : ". "+replayNote(r));
   drawPath(data, $("#weekChart"));
   $("#weekRows").replaceChildren(...data.map(p=>{
-    const a=actualFor(p), settled=Number.isFinite(a), tr=el("tr");
-    [dateText(p.date,{day:"numeric",month:"short"}),format(p.close),settled?format(a):"—",
-     settled?format(Math.abs(p.close-a)):"—"].forEach(v=>tr.append(el("td",v)));
+    const tr=el("tr"), day=el("th","Day "+p.day);day.scope="row";
+    day.append(el("small",dateText(p.date,{day:"numeric",month:"short"})));
+    tr.append(day,el("td",priceText(p.actual)),el("td",closestLabel(p),"week-verdict"));
+    for (const model of models) {
+      const cell=el("td",priceText(p[model.key]));
+      cell.dataset.label=model.label;
+      const error=p.absolute_errors?.[model.key];
+      if (Number.isFinite(error)) cell.append(el("small",format(error)+" pts off"));
+      if (Number.isFinite(p.actual) && p.closest?.includes(model.key)) cell.className="closest-row";
+      tr.append(cell);
+    }
     return tr;
   }));
   $("#weekReview").hidden=false;
@@ -182,13 +244,26 @@ async function getJSON(url) {
   const response=await fetch(url,{cache:"no-cache"});if(!response.ok)throw Error("Could not load "+url);
   return response.json();
 }
+function replayNote(result) {
+  return (result?.replay_baselines ? "Benchmarks are reconstructed as of the forecast origin. " : "")+"This replay is excluded from live scores.";
+}
+async function fetchIssue(key) {
+  const issue=await getJSON("reports/"+encodeURIComponent(key)+".json");
+  const sessions=review.issues[key]?.sessions || [];
+  issue.forecast=issue.forecast.map(row=>{
+    const settled=sessions.find(s=>s.day===row.day && s.date===row.date);
+    return {...settled,...row,astro:row.close,actual:settled?.settled ? actualFor(row) : undefined};
+  });
+  return issue;
+}
 async function loadIssue(issue) {
   const request=++requestNumber;
   $("#status").textContent="Loading forecast…";
+  $("#focusCards").replaceChildren();
   try{
-    const next=await getJSON("reports/"+encodeURIComponent(issue)+".json");
+    const next=await fetchIssue(issue);
     if(request!==requestNumber)return;
-    report=next;currentIssue=issue;selected=0;showSessions();priorButton();evidence();benchmarks();$("#forecastArea").hidden=false;$("#status").textContent=report.retrospective ? "Retrospective replay · generated "+dateText(report.generated_at.slice(0,10))+" after the target week began." : "";
+    report=next;currentIssue=issue;selected=0;showSessions();priorButton();evidence();benchmarks();$("#forecastArea").hidden=false;$("#status").textContent=report.retrospective ? "Retrospective replay · generated "+dateText(report.generated_at.slice(0,10))+" after the target week began. "+replayNote(review.issues[issue]) : "";
     $("#training").textContent=report.training.map(r=>`Day ${r.Day} uses ${format(r.Examples,0)} completed training examples`).join(". ")+".";
   }catch(err){if(request===requestNumber){$("#forecastArea").hidden=true;$("#status").textContent="This forecast could not be loaded. Refresh to retry.";}}
 }
@@ -218,7 +293,7 @@ window.matchMedia("(max-width:550px)").addEventListener("change",()=>{if(report)
     $("#issue").value=first;
     await loadIssue(first);
     if (reviewIssue) {
-      reviewReport=reviewIssue===currentIssue ? report : await getJSON("reports/"+encodeURIComponent(reviewIssue)+".json");
+      reviewReport=reviewIssue===currentIssue && report ? report : await fetchIssue(reviewIssue);
       renderWeek();
     }
   }catch(err){$("#status").textContent="Forecasts are temporarily unavailable. Refresh to retry.";}

@@ -51,6 +51,34 @@ class LiveReviewTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             freeze_baselines(self.book, "mismatch", self.report, {**new, "rows":new["rows"][1:]}, self.stamp)
 
+    def test_chart_ranks_all_methods_with_exact_ties_and_pending_targets(self):
+        rows = [dict(row, close=100.02) for row in self.forecast]
+        report = {**self.report, "forecast": rows}
+        baseline = {**self.baseline, "rows": [dict(row, last_close=100.00, drift=101.00) for row in self.baseline["rows"]]}
+        snaps = {}
+        freeze_baselines(snaps, "weekly", report, baseline, self.stamp)
+        closes = {rows[0]["date"]: Decimal("100.01")}
+        day1, *_, day5 = reconcile({"weekly": report}, snaps, closes)["issues"]["weekly"]["sessions"]
+        self.assertEqual(day1["closest"], ["astro", "last_close"])
+        self.assertEqual(day1["absolute_errors"], {"astro": .01, "last_close": .01, "drift": .99})
+        self.assertEqual(day5["drift"], 101.00)
+        self.assertNotIn("closest", day5)
+        missing = reconcile({"weekly": report}, {}, closes)["issues"]["weekly"]["sessions"][0]
+        self.assertNotIn("closest", missing)
+        self.assertNotIn("drift", missing)
+
+    def test_reconstructed_replay_is_chart_only(self):
+        report = {**self.report, "retrospective": True}
+        key = self.origin + "-replay"
+        freeze_baselines(self.book, key, report, self.baseline, "2026-12-02T16:00:00+05:30")
+        review = reconcile({key: report}, self.book, self.closes)
+        result = review["issues"][key]
+        self.assertTrue(result["replay_baselines"])
+        self.assertFalse(result["baselines_frozen"])
+        self.assertEqual(result["sessions"][0]["closest"], ["drift"])
+        self.assertNotIn("vs_drift", result["sessions"][0])
+        self.assertEqual([r["count"] for r in review["leads"]], [0, 0])
+
     def test_ist_close_cutoff_skips_unobserved_and_future(self):
         with TemporaryDirectory() as d:
             p = Path(d)/"closes.csv"
