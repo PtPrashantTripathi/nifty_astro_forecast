@@ -13,6 +13,8 @@ import nbformat
 from cryptography.fernet import Fernet
 from nbclient import NotebookClient
 
+from live_review import complete_closes, freeze_baselines, reconcile
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 STATE = ROOT / "state/history.fernet"
@@ -20,9 +22,10 @@ DOCS = ROOT / "docs"
 INPUTS = ("nifty_closes.csv", "early_sessions.csv")
 
 
-def pack() -> bytes:
-    return gzip.compress(json.dumps({name: (DATA / name).read_text() for name in INPUTS},
-                                    sort_keys=True).encode(), mtime=0)
+def pack(snapshots) -> bytes:
+    content = {name: (DATA / name).read_text() for name in INPUTS}
+    content["live_baselines"] = snapshots
+    return gzip.compress(json.dumps(content, sort_keys=True).encode(), mtime=0)
 
 
 def validate(report, mode):
@@ -53,20 +56,24 @@ def main():
     key = os.environ.get("FORECAST_DATA_KEY") or (DATA / ".history.key").read_text().strip()
     cipher = Fernet(key)
     previous = cipher.decrypt(STATE.read_bytes()) if STATE.exists() else None
-    if os.environ.get("NIFTY_HOSTED") == "1":
+    sources = json.loads(gzip.decompress(previous)) if previous is not None else {}
+    snapshots = sources.get("live_baselines", {})
+    hosted = os.environ.get("NIFTY_HOSTED") == "1"
+    if hosted:
         if previous is None:
             raise ValueError("The scheduled workflow needs the private input state.")
-        sources = json.loads(gzip.decompress(previous))
         for name in INPUTS:
             (DATA / name).write_text(sources[name])
 
     with TemporaryDirectory() as temp:
         output = Path(temp) / "report.json"
-        os.environ.update(NIFTY_EXPORT=str(output), NIFTY_MODE=mode)
+        baseline_file = Path(temp) / "benchmarks.json"
+        os.environ.update(NIFTY_EXPORT=str(output), NIFTY_BASELINE_EXPORT=str(baseline_file), NIFTY_MODE=mode)
         book = nbformat.read(ROOT / "NIFTY50_Session_Forecast.ipynb", as_version=4)
         NotebookClient(book, timeout=360, kernel_name=os.environ.get("NIFTY_KERNEL", "python3"),
                        resources={"metadata": {"path": str(ROOT)}}).execute()
         report = json.loads(output.read_text())
+        baseline = json.loads(baseline_file.read_text())
     validate(report, mode)
     directory = DOCS / "reports"
     directory.mkdir(exist_ok=True)
@@ -89,7 +96,11 @@ def main():
         return key[:10], key.endswith("-next-week"), key.endswith("-rolling")
     issues = sorted((p.stem for p in directory.glob("*.json")), key=issue_order, reverse=True)
     (DOCS / "issues.json").write_text(json.dumps(issues, indent=2) + "\n")
-    updated = pack()
+    freeze_baselines(snapshots, issue, report, baseline, created.isoformat(timespec="seconds"))
+    reports = {key: json.loads((directory / f"{key}.json").read_text()) for key in issues}
+    review = reconcile(reports, snapshots, complete_closes(DATA / "nifty_closes.csv", created))
+    (DOCS / "live-results.json").write_text(json.dumps(review, indent=2, allow_nan=False) + "\n")
+    updated = pack(snapshots)
     if previous is None or gzip.decompress(previous) != gzip.decompress(updated):
         STATE.parent.mkdir(exist_ok=True)
         STATE.write_bytes(cipher.encrypt(updated))

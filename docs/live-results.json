@@ -1,0 +1,91 @@
+{
+  "through": "2026-12-02",
+  "issues": {
+    "2026-12-02-rolling": {
+      "live": true,
+      "baselines_frozen": true,
+      "sessions": [
+        {
+          "day": 1,
+          "date": "2026-12-03",
+          "settled": false
+        },
+        {
+          "day": 2,
+          "date": "2026-12-04",
+          "settled": false
+        },
+        {
+          "day": 3,
+          "date": "2026-12-07",
+          "settled": false
+        },
+        {
+          "day": 4,
+          "date": "2026-12-08",
+          "settled": false
+        },
+        {
+          "day": 5,
+          "date": "2026-12-09",
+          "settled": false
+        }
+      ],
+      "settled_count": 0,
+      "astro_mae": null
+    },
+    "2026-11-27-replay": {
+      "live": false,
+      "baselines_frozen": false,
+      "sessions": [
+        {
+          "day": 1,
+          "date": "2026-11-30",
+          "settled": true
+        },
+        {
+          "day": 2,
+          "date": "2026-12-01",
+          "settled": true
+        },
+        {
+          "day": 3,
+          "date": "2026-12-02",
+          "settled": true
+        },
+        {
+          "day": 4,
+          "date": "2026-12-03",
+          "settled": false
+        },
+        {
+          "day": 5,
+          "date": "2026-12-04",
+          "settled": false
+        }
+      ],
+      "settled_count": 3,
+      "astro_mae": 205.1533
+    }
+  },
+  "leads": [
+    {
+      "day": 1,
+      "count": 0,
+      "astro_mae": null,
+      "last_close_mae": null,
+      "drift_mae": null,
+      "vs_last_close": "pending",
+      "vs_drift": "pending"
+    },
+    {
+      "day": 5,
+      "count": 0,
+      "astro_mae": null,
+      "last_close_mae": null,
+      "drift_mae": null,
+      "vs_last_close": "pending",
+      "vs_drift": "pending"
+    }
+  ]
+}

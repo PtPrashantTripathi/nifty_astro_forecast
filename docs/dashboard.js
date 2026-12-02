@@ -20,12 +20,64 @@ function linkText(parent, x, y, value, anchor = "middle", color = "#c7dbce", siz
   parent.append(svg("text", {x, y, fill: color, "font-size": size, "text-anchor": anchor}, value));
 }
 let report, selected = 0, comparison = "12 vs 15 years", requestNumber = 0;
+let review, currentIssue, privateCloses = null;
+const outcomeText = {win:"Beat", loss:"Behind", tie:"Tied", pending:"Pending"};
+function hasClosed(day) {
+  return Date.now() >= Date.parse(day + "T15:30:00+05:30");
+}
+function actualFor(row) {
+  return hasClosed(row.date) ? privateCloses?.get(row.date) : undefined;
+}
+function readCloses(text) {
+  // This file is parsed entirely in browser memory. Empty closes stay missing.
+  const fields = line => {
+    const found = line.match(/("(?:[^"]|"")*"|[^",]*)(?:,|$)/g) || [];
+    return found.filter(v => v.length).map(v => v.replace(/,$/, "").trim().replace(/^"(.*)"$/, "$1").replace(/""/g,'"'));
+  };
+  const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+  const header = fields(lines.shift()).map(x => x.toLowerCase());
+  const d = header.indexOf("date"), c = header.indexOf("close");
+  if (d < 0 || c < 0 || d === c) throw Error("The CSV needs date and close columns.");
+  const result = new Map();
+  for (const [i, line] of lines.entries()) {
+    if (!line.trim()) continue;
+    const row = fields(line), day = row[d], raw = row[c];
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0,10) !== day) throw Error("Invalid session date on line " + (i+2) + ".");
+    if (raw === undefined || raw === "") continue;
+    const price = Number(raw.replaceAll(",", ""));
+    if (!Number.isFinite(price) || price <= 0 || result.has(day)) throw Error("Invalid or duplicate close on line " + (i+2) + ".");
+    result.set(day, price);
+  }
+  if (!result.size) throw Error("The CSV has no closing prices.");
+  return result;
+}
+function liveResults() {
+  $("#liveAsOf").textContent = (review.through ? "Completed candles through " + dateText(review.through) : "Awaiting completed candles") +
+    ". Results update on the Saturday run.";
+  $("#liveRows").replaceChildren(...review.leads.map(r => {
+    const tr = el("tr");
+    for (const v of ["Day "+r.day, String(r.count), ...["astro_mae","last_close_mae","drift_mae"].map(k =>
+      r[k] == null ? "—" : format(r[k], 2)), outcomeText[r.vs_last_close], outcomeText[r.vs_drift]]) tr.append(el("td",v));
+    return tr;
+  }));
+}
+function priorButton() {
+  const keys = Object.keys(review.issues).filter(k => k !== currentIssue && review.issues[k].sessions.some(s=>s.settled));
+  keys.sort((a,b) => Number(review.issues[b].live)-Number(review.issues[a].live) || b.localeCompare(a));
+  const key = keys[0], btn = $("#priorIssue");
+  btn.hidden = !key;
+  if (key) {
+    btn.textContent = (review.issues[key].live ? "Review settled issue" : "Inspect replay") + " · " + dateText(key.slice(0,10));
+    btn.onclick = () => { $("#issue").value = key; loadIssue(key); $("#forecast").scrollIntoView(); };
+  }
+}
 function drawPath() {
   const data = report.forecast;
   const narrow = window.matchMedia("(max-width: 550px)").matches;
   const w = narrow ? 430 : 690, h = narrow ? 245 : 205;
   const left = narrow ? 63 : 66, right = w - 32, top = 20, bottom = h - 34;
-  const values = data.map(p => p.close);
+  const values = data.map(p => p.close).concat(data.map(actualFor).filter(Number.isFinite));
   const min = Math.min(...values), max = Math.max(...values), range = Math.max(max - min, max * .0004, 1);
   const step = Math.max(1, Math.ceil(range / 3 / 5) * 5);
   let low = Math.floor((min - .08 * range) / step) * step;
@@ -33,7 +85,7 @@ function drawPath() {
   if (high <= low) high = low + step;
   const x = i => data.length === 1 ? (left + right) / 2 : left + i * (right-left)/(data.length-1);
   const y = price => bottom - (price-low)/(high-low) * (bottom-top);
-  const chart = svg("svg", {viewBox: `0 0 ${w} ${h}`, role:"img", "aria-label":"Predicted NIFTY closing levels by trading date. Values are also listed alongside."});
+  const chart = svg("svg", {viewBox: `0 0 ${w} ${h}`, role:"img", "aria-label":"Forecast and available private actual NIFTY closes by trading date. Values are also listed alongside."});
   const defs = svg("defs", {}), gradient = svg("linearGradient", {id:"area", x1:"0", x2:"0", y1:"0", y2:"1"});
   gradient.append(svg("stop",{offset:"0%","stop-color":"#b6ed83","stop-opacity":".22"}),svg("stop",{offset:"100%","stop-color":"#b6ed83","stop-opacity":".01"}));
   defs.append(gradient); chart.append(defs);
@@ -45,7 +97,20 @@ function drawPath() {
   const line = points.map(([a,b],i) => (i ? "L" : "M") + a + "," + b).join(" ");
   chart.append(svg("path",{d:line + ` L${x(data.length-1)},${bottom} L${x(0)},${bottom} Z`,fill:"url(#area)"}));
   chart.append(svg("path",{d:line, fill:"none",stroke:"#c5f18e","stroke-width":3,"stroke-linejoin":"round"}));
+  let actualPath = "", connected = false;
   data.forEach((p,i) => {
+    const actual = actualFor(p);
+    if (!Number.isFinite(actual)) {connected = false; return;}
+    actualPath += (connected ? " L" : " M") + x(i) + "," + y(actual);
+    connected = true;
+  });
+  if (actualPath) chart.append(svg("path",{d:actualPath.trim(),fill:"none",stroke:"#ffc585","stroke-width":3,"stroke-dasharray":"7 4","data-series":"actual"}));
+  data.forEach((p,i) => {
+    const actual = actualFor(p);
+    if (Number.isFinite(actual)) {
+      const point = svg("rect",{x:x(i)-4,y:y(actual)-4,width:8,height:8,fill:"#ffc585","data-actual-point":p.date});
+      point.append(svg("title",{},dateText(p.date)+" · actual "+format(actual)));chart.append(point);
+    }
     if (i===selected) chart.append(svg("circle",{cx:x(i),cy:y(p.close),r:10,fill:"#c5f18e","fill-opacity":".22"}));
     const dot = svg("circle",{cx:x(i),cy:y(p.close),r:i===selected?5:3.8,fill:"#c5f18e",stroke:"#254b3b","stroke-width":1});
     dot.append(svg("title",{},dateText(p.date) + " · " + format(p.close)));chart.append(dot);
@@ -60,6 +125,8 @@ function selectDay(i) {
   const p = report.forecast[i];
   $("#selectedPrice").textContent = format(p.close);
   $("#selectedDate").textContent = dateText(p.date, {weekday:"long",day:"numeric",month:"long"}) + " · Day " + p.day;
+  const actual = actualFor(p);
+  $("#pointActual").textContent = Number.isFinite(actual) ? "Actual " + format(actual) + " · Absolute error " + format(Math.abs(p.close-actual)) : "";
   [...$("#sessions").children].forEach((r,n)=>r.setAttribute("aria-pressed",String(n===i)));
   drawPath();
 }
@@ -68,10 +135,25 @@ function showSessions() {
     const row=el("button",undefined,"row");row.type="button";
     const label=el("span",undefined,"daylabel");
     label.append(el("b",dateText(p.date,{weekday:"long"})),el("small",dateText(p.date,{day:"numeric",month:"short"})));
-    row.append(el("span","D"+p.day,"lead"),label,el("span",format(p.close),"quote"));
+    const quote = el("span",format(p.close),"quote");
+    const actual = actualFor(p);
+    const marker = review.issues[currentIssue]?.sessions.find(r=>r.date===p.date);
+    let detail = "Awaiting close";
+    if (Number.isFinite(actual)) detail = "Actual " + format(actual);
+    else if (marker?.settled || hasClosed(p.date)) detail = privateCloses ? "No close in file" : "Actual · load CSV";
+    quote.append(el("small",detail));
+    if (marker?.vs_last_close) label.append(el("small", "Last close: "+outcomeText[marker.vs_last_close]+" · Drift: "+outcomeText[marker.vs_drift],"rownote"));
+    row.append(el("span","D"+p.day,"lead"),label,quote);
     row.addEventListener("click",()=>selectDay(i));return row;
   });
-  $("#sessions").replaceChildren(...rows);selectDay(0);
+  $("#sessions").replaceChildren(...rows);selectDay(Math.min(selected, rows.length-1));
+  const matches=report.forecast.filter(r=>Number.isFinite(actualFor(r)));
+  const issued=review.issues[currentIssue];
+  const settled=issued?.settled_count || 0;
+  $("#issueProgress").textContent = settled + "/" + rows.length + " settled in the published review." +
+    (issued?.astro_mae != null ? " Published astro MAE " + format(issued.astro_mae) + " points." : "") +
+    (matches.length ? " Private CSV: " + matches.length + " matched; astro MAE " +
+      format(matches.reduce((v,r)=>v+Math.abs(r.close-actualFor(r)),0)/matches.length) + " points." : "");
 }
 function interval(row) {
   const chart=svg("svg",{viewBox:"0 0 360 38",role:"img","aria-label":`Paired gain ${row.gain.toFixed(3)}. 95 percent interval ${row.low.toFixed(3)} to ${row.high.toFixed(3)} points.`});
@@ -116,7 +198,7 @@ async function loadIssue(issue) {
   try{
     const next=await getJSON("reports/"+encodeURIComponent(issue)+".json");
     if(request!==requestNumber)return;
-    report=next;showSessions();evidence();benchmarks();$("#forecastArea").hidden=false;$("#status").textContent=report.retrospective ? "Retrospective replay · generated "+dateText(report.generated_at.slice(0,10))+" after the target week began." : "";
+    report=next;currentIssue=issue;selected=0;showSessions();priorButton();evidence();benchmarks();$("#forecastArea").hidden=false;$("#status").textContent=report.retrospective ? "Retrospective replay · generated "+dateText(report.generated_at.slice(0,10))+" after the target week began." : "";
     $("#training").textContent=report.training.map(r=>`Day ${r.Day} uses ${format(r.Examples,0)} completed training examples`).join(". ")+".";
   }catch(err){if(request===requestNumber){$("#forecastArea").hidden=true;$("#status").textContent="This forecast could not be loaded. Refresh to retry.";}}
 }
@@ -128,9 +210,31 @@ $("#issue").addEventListener("change",e=>loadIssue(e.target.value));
 window.matchMedia("(max-width:550px)").addEventListener("change",()=>{if(report)drawPath();});
 (async()=>{
   try{
-    const issues=await getJSON("issues.json");
+    const [issues, live]=await Promise.all([getJSON("issues.json"),getJSON("live-results.json")]);
+    review=live;liveResults();
     if(!issues.length)throw Error("No issues");
     for(const key of issues){const option=el("option",dateText(key.slice(0,10))+" · "+(key.endsWith("-replay")?"Retrospective replay":key.endsWith("-next-week")?"Next week":"Rolling"));option.value=key;$("#issue").append(option);}
     await loadIssue(issues[0]);
   }catch(err){$("#status").textContent="Forecasts are temporarily unavailable. Refresh to retry.";}
 })();
+
+let selectionVersion = 0;
+$("#privateFile").addEventListener("change",async event=>{
+  const version=++selectionVersion, file=event.target.files[0];
+  if (!file) return;
+  try {
+    const closes=readCloses(await file.text());
+    if (version!==selectionVersion) return;
+    privateCloses=closes;
+    $("#fileStatus").textContent=file.name+" loaded in this tab · "+closes.size.toLocaleString("en-IN")+" closes.";
+    $("#clearCsv").hidden=false;
+  } catch (err) {
+    if (version!==selectionVersion) return;
+    privateCloses=null; $("#clearCsv").hidden=true; $("#fileStatus").textContent=err.message; $("#privateFile").value="";
+  }
+  if (report) showSessions();
+});
+$("#clearCsv").addEventListener("click",()=>{
+  selectionVersion++; privateCloses=null; $("#privateFile").value=""; $("#clearCsv").hidden=true; $("#fileStatus").textContent="";
+  if (report) showSessions();
+});

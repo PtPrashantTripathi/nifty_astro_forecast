@@ -43,13 +43,23 @@ For a fresh independent clone, supply your own appropriately licensed `data/nift
 
 Features include recent returns and volatility, weekday and precomputable lunar phase, sidereal Moon and lunar-node angles calculated with Skyfield and JPL DE421. Features at a target date use its known calendar and sky. Training labels must already have matured at the simulated issue time. The notebook compares ridge and robust fits on time-ordered folds before 2024, and includes last-close, historical log-return drift and a price/calendar ablation on matched dates. It separately replays forecasts from 20 March 2026 onward. These experiments measure predictive association. They do not establish a causal effect of astronomy on markets.
 
+## Live results and private actuals
+
+Every Saturday the publisher rechecks all issued target dates against completed NIFTY 50 **15:15–15:30 IST candle closes**. The session must have ended at 15:30 IST and have an observed price. Missing sessions remain pending. The original forecast files stay immutable. The separately published [live scorecard](docs/live-results.json) contains settlement status, issue-level astro MAE, and paired Day 1 and Day 5 scores.
+
+At issue time the notebook freezes the origin close and the price-only drift for each target in the encrypted state. Drift applies the mean matured log return for that lead to the origin close. Both benchmarks and the forecast must be captured before the first target opens at 09:15 IST. An existing prospective issue can acquire its benchmark snapshot while the first target is still in the future. Missing older snapshots, late issues and retrospective replays cannot contribute to the live comparison. Weekly and manual rolling issues with the same origin, lead and target count once. A holiday-shortened issue contributes only the horizons actually issued.
+
+Each verdict compares unrounded mean absolute errors on the same paired observations. Equal means are ties. With no settled pairs the dashboard says **Pending**. A descriptive win on a small sample has limited predictive significance.
+
+On the dashboard choose an issue and select **Private close file** to overlay your local `data/nifty_closes.csv` (columns `date,close`). The amber dashed line and square markers show realized closes; the green line shows the published forecast. The file is read in browser memory, stays in the tab and can be cleared. Only completed dates are drawn. Gaps remain visible. **Review settled issue** opens the most recent available previously settled live issue, or a clearly labeled replay if there is none. The server summary refreshes on publication; the private overlay can show a more recent completed target from your own file. [Upstox API usage policy](https://upstox.com/developer/api-documentation/api-usage-policy/)
+
 ## Saturday publication
 
 The GitHub Action runs **Saturdays at 03:47 UTC / 09:17 IST** on the default branch. GitHub may queue scheduled jobs. It verifies the latest completed regular session, retrains, and issues a close for each scheduled trading day of the following Monday–Friday week. A Friday holiday can make the issue origin Thursday. The dashboard distinguishes these issues from manual rolling forecasts. A manual `next-week` replay uses the most recent Saturday cutoff and may be retrospective.
 
 1. The Action decrypts the prior training cache using the repository secret `FORECAST_DATA_KEY`.
 2. It executes the same notebook as a local run and validates the output. A missing feed or unavailable calendar stops the job before any commit.
-3. It commits new model outputs in `docs/reports/`, the issue index and refreshed encrypted input state. Rerunning the same issue checks for a conflicting prediction. A successful run deploys the static dashboard to GitHub Pages using the workflow deployment API.
+3. It commits new model outputs in `docs/reports/`, the issue index, live scorecard and refreshed encrypted input and benchmark state. Rerunning the same issue checks for a conflicting prediction. A successful run deploys the static dashboard to GitHub Pages using the workflow deployment API.
 
 For an independent installation, first complete a licensed local run. Generate a Fernet key under `data/.history.key` with restricted permissions, set the same value as the repository Actions secret, and run `python scripts/publish.py` in the configured environment to initialize `state/history.fernet`. In repository settings enable Pages with **GitHub Actions** as its source. Git tracks the authenticated ciphertext. Local source candles, source archives and the encryption key are ignored. Keep the secret available when transferring ownership.
 
