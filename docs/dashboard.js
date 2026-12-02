@@ -167,7 +167,8 @@ function interval(row) {
 function renderWeek() {
   if (!reviewReport) return;
   const r = review.issues[reviewIssue], data = reviewReport.forecast;
-  $("#weekTitle").textContent = (r.live ? "Settled live issue" : "Retrospective replay") + " · " + dateText(reviewReport.as_of);
+  const title = reviewIssue.endsWith("-next-week") ? "Weekly forecast review" : r.live ? "Live forecast review" : "Retrospective replay";
+  $("#weekTitle").textContent = title + " · " + dateText(reviewReport.as_of);
   $("#weekNote").textContent = r.settled_count + " of " + data.length + " settled · " +
     (privateCloses ? "Private CSV overlay" : "Upstox · final 15-minute candle") +
     (r.live ? "." : ". This replay is excluded from live scores.");
@@ -235,7 +236,10 @@ window.matchMedia("(max-width:550px)").addEventListener("change",()=>{if(report)
     if(!issues.length)throw Error("No issues");
     for(const key of issues){const option=el("option",dateText(key.slice(0,10))+" · "+(key.endsWith("-replay")?"Retrospective replay":key.endsWith("-next-week")?"Next week":"Rolling"));option.value=key;$("#issue").append(option);}
     const settledKeys=issues.filter(k=>live.issues[k]?.settled_count>0);
-    reviewIssue=settledKeys.find(k=>live.issues[k].live) || settledKeys[0];
+    // Prefer the scheduled week just reviewed, even if its closing quotes are delayed.
+    const lastWeekly=issues.find(k=>k.endsWith("-next-week") && live.issues[k]?.live &&
+      live.issues[k].sessions[0]?.date <= live.through);
+    reviewIssue=lastWeekly || settledKeys.find(k=>live.issues[k].live) || settledKeys[0];
     const initial = new URLSearchParams(location.search).get("issue");
     const first = issues.includes(initial) ? initial : issues[0];
     $("#issue").value=first;
