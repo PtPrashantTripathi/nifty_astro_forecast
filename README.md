@@ -43,7 +43,7 @@ For a fresh independent clone, supply your own appropriately licensed `data/nift
 
 Features include recent returns and volatility, weekday and precomputable lunar phase, sidereal Moon and lunar-node angles calculated with Skyfield and JPL DE421. Features at a target date use its known calendar and sky. Training labels must already have matured at the simulated issue time. The notebook compares ridge and robust fits on time-ordered folds before 2024, and includes last-close, historical log-return drift and a price/calendar ablation on matched dates. It separately replays forecasts from 20 March 2026 onward. These experiments measure predictive association. They do not establish a causal effect of astronomy on markets.
 
-## Live results and private actuals
+## Live results and public price history
 
 Every Saturday the publisher rechecks all issued target dates against completed NIFTY 50 **15:15–15:30 IST candle closes**. The session must have ended at 15:30 IST and have an observed price. Missing sessions remain pending. The original forecast files stay immutable. The separately published [live scorecard](docs/live-results.json) contains settlement status, issue-level astro MAE, and paired Day 1 and Day 5 scores.
 
@@ -51,7 +51,11 @@ At issue time the notebook freezes the origin close and the price-only drift for
 
 Each verdict compares unrounded mean absolute errors on the same paired observations. Equal means are ties. With no settled pairs the dashboard says **Pending**. A descriptive win on a small sample has limited predictive significance.
 
-On the dashboard choose an issue and select **Private close file** to overlay your local `data/nifty_closes.csv` (columns `date,close`). The amber dashed line and square markers show realized closes; the green line shows the published forecast. The file is read in browser memory, stays in the tab and can be cleared. Only completed dates are drawn. Gaps remain visible. **Review settled issue** opens the most recent available previously settled live issue, or a clearly labeled replay if there is none. The server summary refreshes on publication; the private overlay can show a more recent completed target from your own file. [Upstox API usage policy](https://upstox.com/developer/api-documentation/api-usage-policy/)
+The dashboard overlays the **published forecast** (green) and the **settled Upstox close** (amber squares and dashed line) automatically. The live section shows the most recent settled prospective issue, or a labeled replay until one is available. The weekly table lists forecast, actual and absolute error for each target. Pending dates and missing observations remain gaps. An optional `date,close` CSV can replace the overlay in the visitor's browser memory.
+
+[Explore public NIFTY 50 price history](https://ptprashanttripathi.github.io/nifty_astro_forecast/#history). Select a preset or two dates and use the chart to inspect individual sessions. History begins on 1 January 2009. The early segment through 8 January 2015 is a daily-close adaptation of the credited CC BY-NC-SA minute dataset. The maintainer supplied the original historical candles from 9 January 2015 through 20 March 2026. Subsequent candles are from Upstox. Each observation uses the final 15-minute spot-index candle, which can differ from the official daily settlement.
+
+The maintainer confirms explicit Upstox permission to display its quotes on this website. At deployment the site receives the completed session closes as `history.json` and the settled forecast targets as `actuals.json`. Anyone who visits the site can read the displayed prices. Git stores the market data and frozen baseline paths in encrypted form. Independent deployments need their own applicable data permissions. [Upstox API usage policy](https://upstox.com/developer/api-documentation/api-usage-policy/)
 
 ## Saturday publication
 
@@ -73,4 +77,4 @@ For an independent installation, first complete a licensed local run. Generate a
 | Astronomical positions | [Skyfield](https://rhodesmill.org/skyfield/) by Brandon Rhodes and contributors, [JPL planetary ephemerides](https://ssd.jpl.nasa.gov/planets/eph_export.html) and ESA Hipparcos coordinates for Spica. |
 | Typography | DM Sans by the DM Sans project authors, distributed with its [SIL Open Font License](docs/fonts/OFL.txt). |
 
-This is independent, noncommercial research. NIFTY 50 and the data providers do not sponsor or endorse it. The GPL grant covers original software. Third-party inputs, fonts, marks and provider rights retain their separate terms. Public reports contain generated forecasts and aggregate research metrics.
+This is independent, noncommercial research. NIFTY 50 and the data providers do not sponsor or endorse it. The GPL grant covers original software. Third-party inputs, fonts, marks and provider rights retain their separate terms. Public Git reports contain generated forecasts and aggregate research metrics. The deployed site also displays historical closing quotes, with the source periods and applicable credits above.
