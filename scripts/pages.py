@@ -1,27 +1,23 @@
-"""Build the public dashboard from the encrypted session-close history."""
+"""Build the public dashboard from the published session-close CSV files."""
 import argparse
 import csv
-import gzip
 import io
 import json
 import math
-import os
 import shutil
 from datetime import date, datetime, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from cryptography.fernet import Fernet
-
 IST = ZoneInfo("Asia/Kolkata")
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def session_history(state, now):
+def session_history(tapes, now):
     """One row per recorded regular session. A missing candle stays a gap."""
     closes = {}
-    for name in ("early_sessions.csv", "nifty_closes.csv"):
-        for row in csv.DictReader(io.StringIO(state[name])):
+    for tape in tapes:
+        for row in csv.DictReader(io.StringIO(tape)):
             day = date.fromisoformat(row["date"])
             if now < datetime.combine(day, time(15, 30), IST):
                 continue
@@ -55,9 +51,8 @@ def main():
     docs = ROOT / "docs"
     reports = {p.stem: json.loads(p.read_text()) for p in (docs / "reports").glob("*.json")}
     review = json.loads((docs / "live-results.json").read_text())
-    key = os.environ.get("FORECAST_DATA_KEY") or (ROOT / "data/.history.key").read_text().strip()
-    payload = Fernet(key).decrypt((ROOT / "state/history.fernet").read_bytes())
-    history = session_history(json.loads(gzip.decompress(payload)), datetime.now(IST))
+    tapes = ((ROOT / "data" / name).read_text() for name in ("early_sessions.csv", "nifty_closes.csv"))
+    history = session_history(tapes, datetime.now(IST))
     quotes = display_quotes(reports, review, history)
     series = {
         "instrument": "NIFTY 50 spot index",
@@ -73,6 +68,10 @@ def main():
         "rows": list(history.items()),
     }
     shutil.copytree(docs, out)
+    with (out / "history.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("date", "close"))
+        writer.writerows(history.items())
     for filename, data in (("actuals.json", quotes), ("history.json", series)):
         (out / filename).write_text(json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n")
     print(f"Published {sum(v is not None for v in history.values()):,} closes and {len(quotes['closes'])} settled forecast targets.")

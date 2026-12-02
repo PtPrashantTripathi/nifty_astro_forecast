@@ -1,7 +1,6 @@
-"""Execute the research notebook and publish its dated, price-feed-free report."""
+"""Run the research notebook, settle previous forecasts and publish the weekly reports."""
 from __future__ import annotations
 
-import gzip
 import json
 import os
 from datetime import date, datetime, time, timedelta
@@ -10,22 +9,14 @@ from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
 import nbformat
-from cryptography.fernet import Fernet
 from nbclient import NotebookClient
 
 from live_review import complete_closes, freeze_baselines, reconcile
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-STATE = ROOT / "state/history.fernet"
 DOCS = ROOT / "docs"
-INPUTS = ("nifty_closes.csv", "early_sessions.csv")
-
-
-def pack(snapshots) -> bytes:
-    content = {name: (DATA / name).read_text() for name in INPUTS}
-    content["live_baselines"] = snapshots
-    return gzip.compress(json.dumps(content, sort_keys=True).encode(), mtime=0)
+BASELINES = DOCS / "live-baselines.json"
 
 
 def validate(report, mode):
@@ -53,17 +44,7 @@ def main():
     if mode not in {"rolling", "next-week"}:
         raise ValueError("Unknown publication mode.")
     DATA.mkdir(exist_ok=True)
-    key = os.environ.get("FORECAST_DATA_KEY") or (DATA / ".history.key").read_text().strip()
-    cipher = Fernet(key)
-    previous = cipher.decrypt(STATE.read_bytes()) if STATE.exists() else None
-    sources = json.loads(gzip.decompress(previous)) if previous is not None else {}
-    snapshots = sources.get("live_baselines", {})
-    hosted = os.environ.get("NIFTY_HOSTED") == "1"
-    if hosted:
-        if previous is None:
-            raise ValueError("The scheduled workflow needs the private input state.")
-        for name in INPUTS:
-            (DATA / name).write_text(sources[name])
+    snapshots = json.loads(BASELINES.read_text()) if BASELINES.exists() else {}
 
     with TemporaryDirectory() as temp:
         output = Path(temp) / "report.json"
@@ -100,10 +81,7 @@ def main():
     reports = {key: json.loads((directory / f"{key}.json").read_text()) for key in issues}
     review = reconcile(reports, snapshots, complete_closes(DATA / "nifty_closes.csv", created))
     (DOCS / "live-results.json").write_text(json.dumps(review, indent=2, allow_nan=False) + "\n")
-    updated = pack(snapshots)
-    if previous is None or gzip.decompress(previous) != gzip.decompress(updated):
-        STATE.parent.mkdir(exist_ok=True)
-        STATE.write_bytes(cipher.encrypt(updated))
+    BASELINES.write_text(json.dumps(snapshots, indent=2, allow_nan=False, sort_keys=True) + "\n")
     print(f"Published {issue} with {len(report['forecast'])} sessions.")
 
 

@@ -16,15 +16,15 @@ class PagesHistoryTest(unittest.TestCase):
         self.review = {"through": "2026-12-01", "issues": {"a": {"sessions": self.sessions}}}
 
     def test_history_keeps_gaps_and_requires_completed_session(self):
-        history = session_history(self.state, self.now)
+        history = session_history(self.state.values(), self.now)
         self.assertEqual(list(history.items()), [
             ("2014-02-01", 80), ("2014-02-04", None), ("2026-11-30", 89), ("2026-12-01", 99)])
         self.assertEqual(display_quotes(self.report, self.review, history)["closes"], {"2026-12-01": 99})
         at_close = self.now.replace(hour=15, minute=30)
-        self.assertEqual(session_history(self.state, at_close)["2026-12-02"], 98)
+        self.assertEqual(session_history(self.state.values(), at_close)["2026-12-02"], 98)
 
     def test_overlay_requires_settled_target_with_known_close(self):
-        history = session_history(self.state, self.now)
+        history = session_history(self.state.values(), self.now)
         for day in ("2026-12-02", "2026-11-30"):
             with self.subTest(day=day), self.assertRaises(ValueError):
                 self.sessions[1] = {"date": day, "settled": True}
@@ -35,4 +35,4 @@ class PagesHistoryTest(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 state = dict(self.state)
                 state["nifty_closes.csv"] += row + "\n"
-                session_history(state, self.now)
+                session_history(state.values(), self.now)

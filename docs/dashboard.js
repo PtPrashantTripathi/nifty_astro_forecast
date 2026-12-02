@@ -20,37 +20,13 @@ function linkText(parent, x, y, value, anchor = "middle", color = "#c7dbce", siz
   parent.append(svg("text", {x, y, fill: color, "font-size": size, "text-anchor": anchor}, value));
 }
 let report, selected = 0, comparison = "12 vs 15 years", requestNumber = 0;
-let review, currentIssue, reviewIssue, reviewReport, privateCloses = null, publicCloses = new Map();
+let review, currentIssue, reviewIssue, reviewReport, publicCloses = new Map();
 const outcomeText = {win:"Beat", loss:"Behind", tie:"Tied", pending:"Pending"};
 function hasClosed(day) {
   return Date.now() >= Date.parse(day + "T15:30:00+05:30");
 }
 function actualFor(row) {
-  return hasClosed(row.date) ? (privateCloses || publicCloses).get(row.date) : undefined;
-}
-function readCloses(text) {
-  // This file is parsed entirely in browser memory. Empty closes stay missing.
-  const fields = line => {
-    const found = line.match(/("(?:[^"]|"")*"|[^",]*)(?:,|$)/g) || [];
-    return found.filter(v => v.length).map(v => v.replace(/,$/, "").trim().replace(/^"(.*)"$/, "$1").replace(/""/g,'"'));
-  };
-  const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
-  const header = fields(lines.shift()).map(x => x.toLowerCase());
-  const d = header.indexOf("date"), c = header.indexOf("close");
-  if (d < 0 || c < 0 || d === c) throw Error("The CSV needs date and close columns.");
-  const result = new Map();
-  for (const [i, line] of lines.entries()) {
-    if (!line.trim()) continue;
-    const row = fields(line), day = row[d], raw = row[c];
-    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
-        new Date(day).toISOString().slice(0,10) !== day) throw Error("Invalid session date on line " + (i+2) + ".");
-    if (raw === undefined || raw === "") continue;
-    const price = Number(raw.replaceAll(",", ""));
-    if (!Number.isFinite(price) || price <= 0 || result.has(day)) throw Error("Invalid or duplicate close on line " + (i+2) + ".");
-    result.set(day, price);
-  }
-  if (!result.size) throw Error("The CSV has no closing prices.");
-  return result;
+  return hasClosed(row.date) ? publicCloses.get(row.date) : undefined;
 }
 function liveResults() {
   $("#liveAsOf").textContent = (review.through ? "Completed candles through " + dateText(review.through) : "Awaiting completed candles") +
@@ -140,20 +116,17 @@ function showSessions() {
     const marker = review.issues[currentIssue]?.sessions.find(r=>r.date===p.date);
     let detail = "Awaiting close";
     if (Number.isFinite(actual)) detail = "Actual " + format(actual);
-    else if (marker?.settled || hasClosed(p.date)) detail = privateCloses ? "No close in file" : "Awaiting published close";
+    else if (marker?.settled || hasClosed(p.date)) detail = "Awaiting published close";
     quote.append(el("small",detail));
     if (marker?.vs_last_close) label.append(el("small", "Last close: "+outcomeText[marker.vs_last_close]+" · Drift: "+outcomeText[marker.vs_drift],"rownote"));
     row.append(el("span","D"+p.day,"lead"),label,quote);
     row.addEventListener("click",()=>selectDay(i));return row;
   });
   $("#sessions").replaceChildren(...rows);selectDay(Math.min(selected, rows.length-1));
-  const matches=report.forecast.filter(r=>Number.isFinite(actualFor(r)));
   const issued=review.issues[currentIssue];
   const settled=issued?.settled_count || 0;
   $("#issueProgress").textContent = settled + "/" + rows.length + " settled in the published review." +
-    (issued?.astro_mae != null ? " Published astro MAE " + format(issued.astro_mae) + " points." : "") +
-    (privateCloses && matches.length ? " Private CSV: " + matches.length + " matched; astro MAE " +
-      format(matches.reduce((v,r)=>v+Math.abs(r.close-actualFor(r)),0)/matches.length) + " points." : "");
+    (issued?.astro_mae != null ? " Published astro MAE " + format(issued.astro_mae) + " points." : "");
 }
 function interval(row) {
   const chart=svg("svg",{viewBox:"0 0 360 38",role:"img","aria-label":`Paired gain ${row.gain.toFixed(3)}. 95 percent interval ${row.low.toFixed(3)} to ${row.high.toFixed(3)} points.`});
@@ -170,7 +143,7 @@ function renderWeek() {
   const title = reviewIssue.endsWith("-next-week") ? "Weekly forecast review" : r.live ? "Live forecast review" : "Retrospective replay";
   $("#weekTitle").textContent = title + " · " + dateText(reviewReport.as_of);
   $("#weekNote").textContent = r.settled_count + " of " + data.length + " settled · " +
-    (privateCloses ? "Private CSV overlay" : "Upstox · final 15-minute candle") +
+    "Upstox · final 15-minute candle" +
     (r.live ? "." : ". This replay is excluded from live scores.");
   drawPath(data, $("#weekChart"));
   $("#weekRows").replaceChildren(...data.map(p=>{
@@ -231,7 +204,7 @@ window.matchMedia("(max-width:550px)").addEventListener("change",()=>{if(report)
       getJSON("actuals.json").catch(()=>null)]);
     if (quotes) publicCloses=new Map(Object.entries(quotes.closes).filter(([,v])=>Number.isFinite(v)&&v>0));
     $("#quoteSource").textContent = quotes ? "Actuals from Upstox · NIFTY 50 spot · 15:15–15:30 IST." :
-      "Published closes are unavailable in this view. You can use your private CSV.";
+      "The published closes could not be loaded. Refresh to retry.";
     review=live;liveResults();
     if(!issues.length)throw Error("No issues");
     for(const key of issues){const option=el("option",dateText(key.slice(0,10))+" · "+(key.endsWith("-replay")?"Retrospective replay":key.endsWith("-next-week")?"Next week":"Rolling"));option.value=key;$("#issue").append(option);}
@@ -250,29 +223,6 @@ window.matchMedia("(max-width:550px)").addEventListener("change",()=>{if(report)
     }
   }catch(err){$("#status").textContent="Forecasts are temporarily unavailable. Refresh to retry.";}
 })();
-
-let selectionVersion = 0;
-$("#privateFile").addEventListener("change",async event=>{
-  const version=++selectionVersion, file=event.target.files[0];
-  if (!file) return;
-  try {
-    const closes=readCloses(await file.text());
-    if (version!==selectionVersion) return;
-    privateCloses=closes;
-    $("#fileStatus").textContent=file.name+" loaded in this tab · "+closes.size.toLocaleString("en-IN")+" closes.";
-    $("#clearCsv").hidden=false;
-  } catch (err) {
-    if (version!==selectionVersion) return;
-    privateCloses=null; $("#clearCsv").hidden=true; $("#fileStatus").textContent=err.message; $("#privateFile").value="";
-  }
-  if (report) showSessions();
-  renderWeek();
-});
-$("#clearCsv").addEventListener("click",()=>{
-  selectionVersion++; privateCloses=null; $("#privateFile").value=""; $("#clearCsv").hidden=true; $("#fileStatus").textContent="";
-  if (report) showSessions();
-  renderWeek();
-});
 
 const marketPlot = $("#marketPlot"), rangeStart = $("#historyStart"), rangeEnd = $("#historyEnd");
 const rangeButtons = [...document.querySelectorAll("#historyRanges [data-months]")];
@@ -373,6 +323,7 @@ window.matchMedia("(max-width: 550px)").addEventListener("change",()=>{if(priceH
 getJSON("history.json").then(data=>{
   if (!data.rows.length) throw Error("Empty history");
   priceHistory=data.rows.map(([day,close])=>({day,close,time:Date.parse(day+"T00:00:00Z")}));
-  for (const input of [rangeStart,rangeEnd]) {input.min=priceHistory[0].day;input.max=priceHistory.at(-1).day;}
+  for (const input of [rangeStart,rangeEnd]) {input.min=priceHistory[0].day;input.max=priceHistory.at(-1).day;input.disabled=false;}
+  rangeButtons.forEach(button=>{button.disabled=false;});
   setHistoryRange(12);
 }).catch(()=>{$("#historySummary").textContent="Price history could not be loaded. Refresh to retry.";});
