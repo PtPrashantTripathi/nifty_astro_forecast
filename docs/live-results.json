@@ -192,6 +192,50 @@
       ],
       "settled_count": 0,
       "astro_mae": null
+    },
+    "2026-12-04-replay": {
+      "live": false,
+      "baselines_frozen": false,
+      "replay_baselines": true,
+      "sessions": [
+        {
+          "day": 1,
+          "date": "2026-12-07",
+          "settled": false,
+          "last_close": 25698.9,
+          "drift": 25708.7
+        },
+        {
+          "day": 2,
+          "date": "2026-12-08",
+          "settled": false,
+          "last_close": 25698.9,
+          "drift": 25718.47
+        },
+        {
+          "day": 3,
+          "date": "2026-12-09",
+          "settled": false,
+          "last_close": 25698.9,
+          "drift": 25728.31
+        },
+        {
+          "day": 4,
+          "date": "2026-12-10",
+          "settled": false,
+          "last_close": 25698.9,
+          "drift": 25738.21
+        },
+        {
+          "day": 5,
+          "date": "2026-12-11",
+          "settled": false,
+          "last_close": 25698.9,
+          "drift": 25747.84
+        }
+      ],
+      "settled_count": 0,
+      "astro_mae": null
     }
   },
   "leads": [

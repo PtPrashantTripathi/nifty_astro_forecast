@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-04",
+  "mode": "next-week",
+  "timezone": "Asia/Kolkata",
+  "test_start": "2024-01-01",
+  "test_end": "2025-12-31",
+  "forecast": [
+    {
+      "day": 1,
+      "date": "2026-12-07",
+      "close": 25713.78
+    },
+    {
+      "day": 2,
+      "date": "2026-12-08",
+      "close": 25728.06
+    },
+    {
+      "day": 3,
+      "date": "2026-12-09",
+      "close": 25744.3
+    },
+    {
+      "day": 4,
+      "date": "2026-12-10",
+      "close": 25757.83
+    },
+    {
+      "day": 5,
+      "date": "2026-12-11",
+      "close": 25768.83
+    }
+  ],
+  "history_test": [
+    {
+      "comparison": "12 vs 15 years",
+      "day": 1,
+      "origins": 493,
+      "short_start": "2012",
+      "long_start": "2009",
+      "short_mae": 136.505255,
+      "long_mae": 136.400374,
+      "gain": 0.10488,
+      "low": -0.133915,
+      "high": 0.33388
+    },
+    {
+      "comparison": "Add 2012\u201314",
+      "day": 1,
+      "origins": 493,
+      "short_start": "2015",
+      "long_start": "2012",
+      "short_mae": 136.517123,
+      "long_mae": 136.509508,
+      "gain": 0.007615,
+      "low": -0.035505,
+      "high": 0.051884
+    },
+    {
+      "comparison": "12 vs 15 years",
+      "day": 5,
+      "origins": 358,
+      "short_start": "2012",
+      "long_start": "2009",
+      "short_mae": 297.427247,
+      "long_mae": 297.319425,
+      "gain": 0.107822,
+      "low": -1.629906,
+      "high": 1.799856
+    },
+    {
+      "comparison": "Add 2012\u201314",
+      "day": 5,
+      "origins": 358,
+      "short_start": "2015",
+      "long_start": "2012",
+      "short_mae": 297.459583,
+      "long_mae": 297.433428,
+      "gain": 0.026155,
+      "low": -0.572926,
+      "high": 0.590364
+    }
+  ],
+  "benchmarks": [
+    {
+      "Day": 1,
+      "Origins": 493,
+      "Selected astro": 136.5171,
+      "Original astro": 136.5171,
+      "Last close": 136.8229,
+      "Drift": 136.6822,
+      "Price + calendar": 136.6325
+    },
+    {
+      "Day": 5,
+      "Origins": 358,
+      "Selected astro": 301.2466,
+      "Original astro": 297.4596,
+      "Last close": 299.9692,
+      "Drift": 299.1985,
+      "Price + calendar": 301.0457
+    }
+  ],
+  "recent": [
+    {
+      "Day": 1,
+      "Origins": 173,
+      "Selected astro": 168.6801,
+      "Last close": 168.1251,
+      "Drift": 168.5327
+    },
+    {
+      "Day": 2,
+      "Origins": 172,
+      "Selected astro": 224.906,
+      "Last close": 226.4765,
+      "Drift": 226.5935
+    },
+    {
+      "Day": 3,
+      "Origins": 171,
+      "Selected astro": 285.5668,
+      "Last close": 287.5699,
+      "Drift": 287.1982
+    },
+    {
+      "Day": 4,
+      "Origins": 166,
+      "Selected astro": 330.7116,
+      "Last close": 331.866,
+      "Drift": 334.5767
+    },
+    {
+      "Day": 5,
+      "Origins": 116,
+      "Selected astro": 378.9015,
+      "Last close": 368.6651,
+      "Drift": 376.148
+    }
+  ],
+  "training": [
+    {
+      "Day": 1,
+      "Live model": "Original ridge",
+      "First training origin": "2015-01-27",
+      "Last known target": "2026-12-04",
+      "Examples": 2909
+    },
+    {
+      "Day": 5,
+      "Live model": "Original ridge",
+      "First training origin": "2015-01-27",
+      "Last known target": "2026-12-04",
+      "Examples": 2901
+    }
+  ],
+  "early_sessions": {
+    "2012": 243,
+    "2013": 247,
+    "2014": 242
+  },
+  "generated_at": "2026-12-10T19:38:59+05:30",
+  "retrospective": true
+}
