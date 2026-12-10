@@ -17,6 +17,19 @@ The common holdout is January 2024 through December 2025. The same ridge specifi
 
 **The measured improvement is small and uncertain at both leads.** Positive gain means the longer history reduced mean absolute error. The interval uses paired differences, 4,000 circular moving-block bootstrap draws and 10 successive eligible forecast origins per block. Day 5 has fewer examples because the historical test only scores targets within seven calendar days. For live training to adopt the 2012 extension at a lead, the lower bound must exceed zero in both comparisons. The current live fits retain the original history.
 
+## Does news sentiment help?
+
+The same holdout tests a daily news-sentiment score from [AI4Invest-Indian-FinBERT](https://huggingface.co/sapt3009/AI4Invest-Indian-FinBERT) (revision `5dc4fdc`). The 2015–2020 scores come from 41,093 Times of India `business.india-business` headlines. From 2021 the market-wide "global news" score of the mveen3 Nifty50 news dataset is used. Each source is z-scored against its own previous 365 days, and the five- and twenty-day averages are added to the frozen fits. The headlines carry dates without times, so a forecast uses only news dated before its origin. Early-2015 warm-up rows and days without news count as neutral.
+
+| Model | Lead | Paired origins | MAE without news | MAE with news | Gain in points | Paired 95% interval |
+|---|---|---:|---:|---:|---:|---:|
+| Price + calendar | Day 1 | 493 | 136.632 | 136.592 | +0.040 | −0.011 to +0.095 |
+| Selected astro | Day 1 | 493 | 136.517 | 136.471 | +0.046 | −0.005 to +0.102 |
+| Price + calendar | Day 5 | 358 | 301.046 | 300.767 | +0.278 | −0.704 to +1.329 |
+| Selected astro | Day 5 | 358 | 301.247 | 301.151 | +0.096 | −0.822 to +1.084 |
+
+**News sentiment did not meet the adoption rule.** Every interval includes zero. The live forecast does not use it. The daily scores are in `data/news_sentiment_daily.csv`, which ends on 1 April 2026. The file holds aggregate scores only, without headline text.
+
 ## Price inputs and timestamps
 
 - The standard observation is the last price of the 15-minute candle starting **15:15 IST** and ending at **15:30 IST**. The official daily index close can differ. Futures, ETFs and constituent prices are different instruments.
@@ -77,6 +90,7 @@ For an independent installation, install the notebook dependencies and run `pyth
 | Historical minute source | Compiled by **Nishanth Salian** from **Trading Tuitions**. Version 8 is marked [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). This project filters, resamples and extracts terminal candles. The terms apply to the source and adaptations. [Dataset and attribution](https://www.kaggle.com/datasets/nishanthsalian/indian-stock-index-1minute-data-2008-2020/versions/8) · [Original collection](https://tradingtuitions.com/intraday-1-minute-data-free-download/). |
 | NIFTY 50, observations and calendars | Index and market-data rights remain with their respective owners. [NSE Indices](https://www.niftyindices.com/indices/equity/broad-based-indices/NIFTY-50) · [NSE data policy](https://www.nseindia.com/static/market-data/nse-data-policy) · [Upstox candle API](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/) · [Market timings](https://upstox.com/developer/api-documentation/get-market-timings/). |
 | Astronomical positions | [Skyfield](https://rhodesmill.org/skyfield/) by Brandon Rhodes and contributors, [JPL planetary ephemerides](https://ssd.jpl.nasa.gov/planets/eph_export.html) and ESA Hipparcos coordinates for Spica. |
+| News sentiment research | Headlines from Rohit Kulkarni's [Times of India News Headlines](https://doi.org/10.7910/DVN/DPQMQH), version 3, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Daily scores from the [Six Year Indian Stock Market Dataset](https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker) by mveen3, MIT. Sentiment model [AI4Invest-Indian-FinBERT](https://huggingface.co/sapt3009/AI4Invest-Indian-FinBERT) by sapt3009; its model card states no license. Only derived daily aggregates are published. |
 | Typography | DM Sans by the DM Sans project authors, distributed with its [SIL Open Font License](docs/fonts/OFL.txt). |
 
 This is independent, noncommercial research. NIFTY 50 and the data providers do not sponsor or endorse it. The GPL grant covers original software. Third-party inputs, fonts, marks and provider rights retain their separate terms. The public repository includes price data, frozen benchmarks, generated forecasts and aggregate research metrics. The deployed site also displays historical closing quotes, with the source periods and applicable credits above.
