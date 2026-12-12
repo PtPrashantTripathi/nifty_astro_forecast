@@ -1,5 +1,5 @@
 {
-  "through": "2026-12-04",
+  "through": "2026-12-11",
   "issues": {
     "2026-12-02-rolling": {
       "live": true,
@@ -43,27 +43,57 @@
         {
           "day": 3,
           "date": "2026-12-07",
-          "settled": false,
+          "settled": true,
           "last_close": 25670.0,
-          "drift": 25699.58
+          "drift": 25699.58,
+          "absolute_errors": {
+            "astro": 133.36,
+            "last_close": 175.65,
+            "drift": 146.07
+          },
+          "closest": [
+            "astro"
+          ],
+          "vs_last_close": "win",
+          "vs_drift": "win"
         },
         {
           "day": 4,
           "date": "2026-12-08",
-          "settled": false,
+          "settled": true,
           "last_close": 25670.0,
-          "drift": 25709.38
+          "drift": 25709.38,
+          "absolute_errors": {
+            "astro": 198.0,
+            "last_close": 261.25,
+            "drift": 221.87
+          },
+          "closest": [
+            "astro"
+          ],
+          "vs_last_close": "win",
+          "vs_drift": "win"
         },
         {
           "day": 5,
           "date": "2026-12-09",
-          "settled": false,
+          "settled": true,
           "last_close": 25670.0,
-          "drift": 25718.98
+          "drift": 25718.98,
+          "absolute_errors": {
+            "astro": 159.35,
+            "last_close": 241.4,
+            "drift": 192.42
+          },
+          "closest": [
+            "astro"
+          ],
+          "vs_last_close": "win",
+          "vs_drift": "win"
         }
       ],
-      "settled_count": 2,
-      "astro_mae": 35.72
+      "settled_count": 5,
+      "astro_mae": 112.43
     },
     "2026-11-27-replay": {
       "live": false,
@@ -157,41 +187,91 @@
         {
           "day": 1,
           "date": "2026-12-07",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25708.7
+          "drift": 25708.7,
+          "absolute_errors": {
+            "astro": 131.87,
+            "last_close": 146.75,
+            "drift": 136.95
+          },
+          "closest": [
+            "astro"
+          ],
+          "vs_last_close": "win",
+          "vs_drift": "win"
         },
         {
           "day": 2,
           "date": "2026-12-08",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25718.47
+          "drift": 25718.47,
+          "absolute_errors": {
+            "astro": 203.19,
+            "last_close": 232.35,
+            "drift": 212.78
+          },
+          "closest": [
+            "astro"
+          ],
+          "vs_last_close": "win",
+          "vs_drift": "win"
         },
         {
           "day": 3,
           "date": "2026-12-09",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25728.31
+          "drift": 25728.31,
+          "absolute_errors": {
+            "astro": 167.1,
+            "last_close": 212.5,
+            "drift": 183.09
+          },
+          "closest": [
+            "astro"
+          ],
+          "vs_last_close": "win",
+          "vs_drift": "win"
         },
         {
           "day": 4,
           "date": "2026-12-10",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25738.21
+          "drift": 25738.21,
+          "absolute_errors": {
+            "astro": 34.53,
+            "last_close": 24.4,
+            "drift": 14.91
+          },
+          "closest": [
+            "drift"
+          ],
+          "vs_last_close": "loss",
+          "vs_drift": "loss"
         },
         {
           "day": 5,
           "date": "2026-12-11",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25747.84
+          "drift": 25747.84,
+          "absolute_errors": {
+            "astro": 173.12,
+            "last_close": 243.05,
+            "drift": 194.11
+          },
+          "closest": [
+            "astro"
+          ],
+          "vs_last_close": "win",
+          "vs_drift": "win"
         }
       ],
-      "settled_count": 0,
-      "astro_mae": null
+      "settled_count": 5,
+      "astro_mae": 141.962
     },
     "2026-12-04-replay": {
       "live": false,
@@ -201,37 +281,121 @@
         {
           "day": 1,
           "date": "2026-12-07",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25708.7
+          "drift": 25708.7,
+          "absolute_errors": {
+            "astro": 131.87,
+            "last_close": 146.75,
+            "drift": 136.95
+          },
+          "closest": [
+            "astro"
+          ]
         },
         {
           "day": 2,
           "date": "2026-12-08",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25718.47
+          "drift": 25718.47,
+          "absolute_errors": {
+            "astro": 203.19,
+            "last_close": 232.35,
+            "drift": 212.78
+          },
+          "closest": [
+            "astro"
+          ]
         },
         {
           "day": 3,
           "date": "2026-12-09",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25728.31
+          "drift": 25728.31,
+          "absolute_errors": {
+            "astro": 167.1,
+            "last_close": 212.5,
+            "drift": 183.09
+          },
+          "closest": [
+            "astro"
+          ]
         },
         {
           "day": 4,
           "date": "2026-12-10",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25738.21
+          "drift": 25738.21,
+          "absolute_errors": {
+            "astro": 34.53,
+            "last_close": 24.4,
+            "drift": 14.91
+          },
+          "closest": [
+            "drift"
+          ]
         },
         {
           "day": 5,
           "date": "2026-12-11",
-          "settled": false,
+          "settled": true,
           "last_close": 25698.9,
-          "drift": 25747.84
+          "drift": 25747.84,
+          "absolute_errors": {
+            "astro": 173.12,
+            "last_close": 243.05,
+            "drift": 194.11
+          },
+          "closest": [
+            "astro"
+          ]
+        }
+      ],
+      "settled_count": 5,
+      "astro_mae": 141.962
+    },
+    "2026-12-11-next-week": {
+      "live": true,
+      "baselines_frozen": true,
+      "replay_baselines": false,
+      "sessions": [
+        {
+          "day": 1,
+          "date": "2026-12-14",
+          "settled": false,
+          "last_close": 25941.95,
+          "drift": 25951.91
+        },
+        {
+          "day": 2,
+          "date": "2026-12-15",
+          "settled": false,
+          "last_close": 25941.95,
+          "drift": 25961.79
+        },
+        {
+          "day": 3,
+          "date": "2026-12-16",
+          "settled": false,
+          "last_close": 25941.95,
+          "drift": 25971.79
+        },
+        {
+          "day": 4,
+          "date": "2026-12-17",
+          "settled": false,
+          "last_close": 25941.95,
+          "drift": 25981.78
+        },
+        {
+          "day": 5,
+          "date": "2026-12-18",
+          "settled": false,
+          "last_close": 25941.95,
+          "drift": 25991.44
         }
       ],
       "settled_count": 0,
@@ -241,21 +405,21 @@
   "leads": [
     {
       "day": 1,
-      "count": 1,
-      "astro_mae": 69.02,
-      "last_close_mae": 56.35,
-      "drift_mae": 66.14,
-      "vs_last_close": "loss",
-      "vs_drift": "loss"
+      "count": 2,
+      "astro_mae": 100.445,
+      "last_close_mae": 101.55,
+      "drift_mae": 101.545,
+      "vs_last_close": "win",
+      "vs_drift": "win"
     },
     {
       "day": 5,
-      "count": 0,
-      "astro_mae": null,
-      "last_close_mae": null,
-      "drift_mae": null,
-      "vs_last_close": "pending",
-      "vs_drift": "pending"
+      "count": 2,
+      "astro_mae": 166.235,
+      "last_close_mae": 242.225,
+      "drift_mae": 193.265,
+      "vs_last_close": "win",
+      "vs_drift": "win"
     }
   ]
 }
